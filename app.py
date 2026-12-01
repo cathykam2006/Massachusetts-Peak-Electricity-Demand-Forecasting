@@ -15,6 +15,10 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from forecast import planning
+from forecast.planning import RISK_LEVELS
+from forecast.record import ForecastRecord
+
 st.set_page_config(page_title="New England Day-Ahead Demand Forecast",
                    page_icon="⚡", layout="wide")
 
@@ -189,17 +193,9 @@ def legend(items):
 
 
 # ---------------------------------------------------------------------------
-# Planning buffer, calibrated on daily peaks
+# Planning buffer (the plan-for peak): the rule lives in forecast/planning.py.
+# These wrappers only cache it, keyed on when the record files last changed.
 # ---------------------------------------------------------------------------
-# A shortfall costs far more than idle capacity, so planners hold more than the
-# expected peak. The buffer starts from the day's highest 90th-percentile hour,
-# then adds a margin learned from recent days: how far actual peaks landed above
-# that level. The margin is the quantile that would have held at the chosen risk.
-RISK_LEVELS = {"1 day in 10": 0.10, "1 day in 20": 0.05, "1 day in 50": 0.02}
-PLAN_WINDOW_DAYS = 90   # recent days used to size the margin
-MIN_PLAN_DAYS = 30      # need at least this many before trusting the margin
-
-
 def _data_version():
     """Modification times of the files the planning-buffer math is built from."""
     return tuple(os.path.getmtime(f"{DATA}/{n}") if os.path.exists(f"{DATA}/{n}") else 0
@@ -222,95 +218,22 @@ def plan_backtest(risk):
 def _daily_peak_history(version):
     """Complete days from the backtest and the scored live log: actual peak,
     expected peak, and the raw plan base (highest uncalibrated P90 hour)."""
-    parts = []
-    for name in ("backtest.csv", "forecast_log.csv"):
-        df = load(name)
-        if df is None or "pred_hi_raw" not in df or TARGET not in df:
-            continue
-        df = df[df[TARGET].notna()]
-        g = df.groupby("target_date")
-        parts.append(pd.DataFrame({"actual": g[TARGET].max(), "expected": g["pred"].max(),
-                                   "base": g["pred_hi_raw"].max(), "hours": g[TARGET].count()}))
-    if not parts:
-        return None
-    d = pd.concat(parts)
-    d = d[~d.index.duplicated(keep="last")].sort_index()
-    d = d[d["hours"] >= 20]                    # skip partial days
-    d["score"] = d["actual"] - d["base"]       # how far the peak beat the raw base
-    return d
-
-
-PLAN_GAMMA = 0.01        # how fast the risk level adapts after misses or hits
-
-
-def plan_margin(hist, day, level):
-    """Margin for `day` at quantile `level`, using only days complete by its forecast
-    origin (D-2 and earlier)."""
-    newest = pd.Timestamp(day) - pd.Timedelta(days=2)
-    w = hist[(hist.index <= newest) & (hist.index > newest - pd.Timedelta(days=PLAN_WINDOW_DAYS))]
-    if len(w) < MIN_PLAN_DAYS:
-        return None
-    return float(np.quantile(w["score"], min(max(level, 0.5), 0.999)))
-
-
-def _apply_updates(alpha, pending, day, risk):
-    """Adaptive conformal step: after each observed day, tighten the level if the peak
-    went above the plan, relax it slightly if not. Days only count once they're
-    complete by the forecast origin, two days before `day`."""
-    for d in sorted(k for k in pending if k <= pd.Timestamp(day) - pd.Timedelta(days=2)):
-        alpha += PLAN_GAMMA * (risk - pending.pop(d))
-    return alpha
+    return ForecastRecord(load("backtest.csv"), load("forecast_log.csv")).daily_peaks()
 
 
 @st.cache_data
 def _plan_replay(risk, version):
-    """Replay the planning rule day by day through history, out of sample."""
-    hist = daily_peak_history()
-    if hist is None:
-        return None
-    alpha, pending, rows = risk, {}, []
-    for day, r in hist.iterrows():
-        alpha = _apply_updates(alpha, pending, day, risk)
-        m = plan_margin(hist, day, 1 - alpha)
-        if m is None:
-            continue
-        plan = max(r["base"] + m, r["expected"])
-        miss = float(r["actual"] > plan)
-        pending[day] = miss
-        rows.append({"day": day, "actual": r["actual"], "expected": r["expected"], "plan": plan})
-    return {"daily": pd.DataFrame(rows).set_index("day") if rows else None,
-            "alpha": alpha, "pending": pending}
+    return planning.replay(daily_peak_history(), risk)
 
 
 @st.cache_data
 def _plan_backtest(risk, version):
-    rep = plan_replay(risk)
-    if rep is None or rep["daily"] is None:
-        return None
-    d = rep["daily"].copy()
-    d["buffer"] = d["plan"] - d["expected"]
-    d["exceeded"] = d["actual"] > d["plan"]
-    rate = d["exceeded"].mean()
-    short = (d["actual"] - d["plan"])[d["exceeded"]]
-    # A single fixed buffer on the expected peak, sized for the same miss rate
-    fixed = float(np.quantile(d["actual"] - d["expected"], 1 - rate)) if 0 < rate < 1 else np.nan
-    return {"daily": d, "rate": rate, "avg_buffer": d["buffer"].mean(),
-            "avg_buffer_pct": (d["buffer"] / d["expected"]).mean() * 100,
-            "avg_shortfall": short.mean() if len(short) else 0.0,
-            "max_shortfall": short.max() if len(short) else 0.0, "fixed_buffer": fixed}
+    return planning.backtest_summary(plan_replay(risk))
 
 
 def plan_for_day(lf, risk):
     """Plan-for peak for one forecast day; falls back to the top of the 80% range."""
-    hist, rep = daily_peak_history(), plan_replay(risk)
-    if hist is None or rep is None or "pred_hi_raw" not in lf:
-        return float(lf["pred_hi"].max()), False
-    day = lf["target_date"].iloc[0]
-    alpha = _apply_updates(rep["alpha"], dict(rep["pending"]), day, risk)
-    m = plan_margin(hist, day, 1 - alpha)
-    if m is None:
-        return float(lf["pred_hi"].max()), False
-    return float(max(lf["pred_hi_raw"].max() + m, lf["pred"].max())), True
+    return planning.plan_for_day(lf, daily_peak_history(), plan_replay(risk), risk)
 
 
 def iso_complete(df):

@@ -126,6 +126,8 @@ forecast/
   explain.py         SHAP explanations (companion model)
   inputs.py          inputs for a forecast issue: live (EIA, Open-Meteo) or recorded
   issue.py           issue one day's forecast from inputs in hand (no files, no network)
+  record.py          the forecast record: backtest + live log as one history
+  planning.py        the plan-for peak (planning buffer) rule
   supply.py          generation by source and net imports
 train_dayahead.py    build dataset, backtest, train final models
 compare_weather.py   pre-registered test: single vs. blended weather, two years
@@ -133,7 +135,7 @@ update_supply.py     refresh generation-by-source data for the supply page
 forecast_tomorrow.py issue tomorrow's forecast (run daily by GitHub Actions)
 tests/               offline tests: recorded mornings incl. both daylight-saving days
 CONTEXT.md           the project's terms (forecast origin, issue, refusal, record)
-app.py               Streamlit app, including the planning buffer
+app.py               Streamlit app
 app_v1.py            original version 1 app, kept for reference
 data/dayahead/       backtest results, metrics, live forecast log
 models/dayahead/     trained models

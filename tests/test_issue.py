@@ -9,6 +9,7 @@ import pytest
 from forecast import config as C
 from forecast.data import clean_demand
 from forecast.issue import IssuedForecast, Refusal, issue_forecast
+from forecast.record import ForecastRecord
 
 from conftest import SCENARIOS, TZ, fake_model, local_dates, recorded
 
@@ -75,7 +76,8 @@ def test_rerun_replaces_that_days_forecast(model, tmp_path):
     first = issue_forecast(issued_at, inputs, model)
     log = _as_read_from_csv(first.log, tmp_path, "log.csv")
 
-    second = issue_forecast(issued_at + pd.Timedelta(hours=2), inputs, model, log=log)
+    second = issue_forecast(issued_at + pd.Timedelta(hours=2), inputs, model,
+                            ForecastRecord(log=log))
 
     assert len(second.log) == len(first.log) == 24
     assert second.log.index.is_unique
@@ -91,7 +93,7 @@ def test_backfills_actuals_and_iso_forecast_into_the_log(model, tmp_path):
     log.index.name = "period_utc"
 
     result = issue_forecast(issued_at, inputs, model,
-                            log=_as_read_from_csv(log, tmp_path, "log.csv"))
+                            ForecastRecord(log=_as_read_from_csv(log, tmp_path, "log.csv")))
 
     old = result.log.loc[past]
     np.testing.assert_array_equal(old[C.TARGET].to_numpy(),
@@ -113,7 +115,7 @@ def test_calibrates_from_the_backtest_when_there_is_history(model, tmp_path):
     raw = issue_forecast(issued_at, inputs, model).forecast
 
     result = issue_forecast(issued_at, inputs, model,
-                            backtest=_as_read_from_csv(bt, tmp_path, "backtest.csv"))
+                            ForecastRecord(backtest=_as_read_from_csv(bt, tmp_path, "backtest.csv")))
 
     assert any("backtest + live history" in n and "bias +150 MW" in n for n in result.notes)
     np.testing.assert_allclose(result.forecast["pred"], raw["pred"] - 150)

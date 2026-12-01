@@ -25,14 +25,10 @@ import pandas as pd
 from forecast import config as C
 from forecast.inputs import fetch_live_inputs, target_date_for
 from forecast.issue import Refusal, issue_forecast
+from forecast.record import ForecastRecord
 
 LOG_PATH = f"{C.DATA_DIR}/forecast_log.csv"
 LATEST_PATH = f"{C.DATA_DIR}/latest_forecast.csv"
-BACKTEST_PATH = f"{C.DATA_DIR}/backtest.csv"
-
-
-def _read_record(path):
-    return pd.read_csv(path, index_col="period_utc") if os.path.exists(path) else None
 
 
 def main():
@@ -45,8 +41,7 @@ def main():
     print(f"Fetching inputs for {target_date_for(issued_at).date()}...")
     inputs = fetch_live_inputs(issued_at, model, api_key)
 
-    result = issue_forecast(issued_at, inputs, model,
-                            backtest=_read_record(BACKTEST_PATH), log=_read_record(LOG_PATH))
+    result = issue_forecast(issued_at, inputs, model, ForecastRecord.load(C.DATA_DIR))
     print("\n".join(result.notes))
     if isinstance(result, Refusal):
         raise SystemExit(" ".join(result.reasons))

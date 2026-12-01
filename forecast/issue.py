@@ -1,7 +1,7 @@
 """
 issue.py — issue tomorrow's 24-hour forecast from inputs that are already in hand.
 
-    issue_forecast(issued_at, inputs, model, backtest, log) -> IssuedForecast | Refusal
+    issue_forecast(issued_at, inputs, model, record) -> IssuedForecast | Refusal
 
 This is everything forecast_tomorrow.py used to do between "fetch" and "write":
 clean demand, swap in this morning's weather, build the hourly grid across
@@ -24,8 +24,7 @@ from .data import clean_demand
 from .features import build_features
 from .inputs import target_date_for
 from .models import predict
-
-CALIBRATION_COLS = [C.TARGET, "pred_raw", "pred_lo_raw", "pred_hi_raw", "target_date"]
+from .record import ForecastRecord
 
 
 @dataclass
@@ -51,23 +50,12 @@ class Refusal:
     notes: list = field(default_factory=list)
 
 
-def _parse_record(df):
-    """A forecast-record frame as read from CSV (index period_utc) -> typed."""
-    if df is None or df.empty:
-        return pd.DataFrame()
-    df = df.copy()
-    df.index = pd.to_datetime(df.index, utc=True)
-    df["target_date"] = pd.to_datetime(df["target_date"])
-    return df
-
-
-def issue_forecast(issued_at, inputs, model, backtest=None, log=None):
+def issue_forecast(issued_at, inputs, model, record=None):
     """
     issued_at: tz-aware time of issue (the forecast is for the next local day)
     inputs:    forecast.inputs.Inputs
     model:     the deployed model bundle (dict loaded from models/dayahead/bundle.pkl)
-    backtest:  backtest.csv as read (index period_utc), or None
-    log:       forecast_log.csv as read (index period_utc), or None
+    record:    forecast.record.ForecastRecord (past forecasts), or None for none yet
     """
     now_local = issued_at.tz_convert(C.TZ)
     tomorrow = target_date_for(now_local)
@@ -128,21 +116,10 @@ def issue_forecast(issued_at, inputs, model, backtest=None, log=None):
     # Errors from the backtest and the live log form one continuous history, so the
     # bias and interval corrections work from the first live day instead of waiting
     # a week for enough scored days. Live days override backtest days if both exist.
-    log = _parse_record(log)
-    if not log.empty:
-        # Fill in actuals that have arrived since earlier runs
-        log[C.TARGET] = demand.reindex(log.index).combine_first(log.get(C.TARGET))
-        # Refresh ISO-NE's forecast: it is only partly posted when ours is issued
-        log["iso_forecast_mw"] = iso_df.reindex(log.index).combine_first(log.get("iso_forecast_mw"))
-    hist = []
-    bt = _parse_record(backtest)
-    if not bt.empty and set(CALIBRATION_COLS) <= set(bt.columns):
-        hist.append(bt[CALIBRATION_COLS])
-    if not log.empty and set(CALIBRATION_COLS) <= set(log.columns):
-        hist.append(log[CALIBRATION_COLS])
-    if hist:
-        h = pd.concat(hist)
-        h = h[~h.index.duplicated(keep="last")].sort_index()
+    # Fill in actuals (and ISO-NE's forecast) that have arrived since earlier runs
+    record = (record or ForecastRecord()).backfilled(demand, iso_df)
+    h = record.calibration_history()
+    if h is not None:
         bias, q = calibration_state(h, tomorrow)
         source = "backtest + live history"
     else:
@@ -186,8 +163,4 @@ def issue_forecast(issued_at, inputs, model, backtest=None, log=None):
                                   "). Nothing was saved."], notes)
 
     # 4. The updated record ----------------------------------------------
-    new_log = out
-    if not log.empty:
-        log = log[~log.index.isin(out.index)]   # a re-run replaces that day's forecast
-        new_log = pd.concat([log, out]).sort_index()
-    return IssuedForecast(tomorrow, out, new_log, notes)
+    return IssuedForecast(tomorrow, out, record.log_with(out), notes)
