@@ -124,16 +124,20 @@ forecast/
   calibration.py     online bias correction and conformal intervals
   evaluate.py        rolling-origin backtest and metrics
   explain.py         SHAP explanations (companion model)
+  inputs.py          inputs for a forecast issue: live (EIA, Open-Meteo) or recorded
+  issue.py           issue one day's forecast from inputs in hand (no files, no network)
   supply.py          generation by source and net imports
 train_dayahead.py    build dataset, backtest, train final models
 compare_weather.py   pre-registered test: single vs. blended weather, two years
 update_supply.py     refresh generation-by-source data for the supply page
 forecast_tomorrow.py issue tomorrow's forecast (run daily by GitHub Actions)
+tests/               offline tests: recorded mornings incl. both daylight-saving days
+CONTEXT.md           the project's terms (forecast origin, issue, refusal, record)
 app.py               Streamlit app, including the planning buffer
 app_v1.py            original version 1 app, kept for reference
 data/dayahead/       backtest results, metrics, live forecast log
 models/dayahead/     trained models
-.github/workflows/   daily forecast and monthly retrain
+.github/workflows/   daily forecast, monthly retrain, tests
 *.ipynb              version 1 notebooks (data cleaning, EDA, modeling)
 train_and_save.py    version 1 training script
 graphs/, *.pdf       version 1 charts and presentation decks
@@ -149,6 +153,13 @@ export EIA_API_KEY="your_key"
 python train_dayahead.py --weather-blend   # pull data, backtest, train (about 20 minutes)
 python forecast_tomorrow.py     # issue tomorrow's forecast
 streamlit run app.py            # view the app locally
+```
+
+Tests need no API key or network:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
 ```
 
 To run the daily forecast automatically on GitHub, add `EIA_API_KEY` as a repository secret (Settings → Secrets and variables → Actions) and allow Actions to write to the repository (Settings → Actions → General → Workflow permissions → Read and write).
