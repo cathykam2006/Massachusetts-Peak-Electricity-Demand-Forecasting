@@ -7,130 +7,8 @@
   <meta name="description" content="Day-ahead hourly electricity demand forecast for New England (ISO-NE), updated every morning. Built by Cathy Kam." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.css" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <style>
-/* hallmark: v2.0.0 · shape: app screen · scope: app · redesign of the GitHub Pages shell only (app.py untouched) · theme: custom "grid report" (warm paper, ink sidebar, one teal signal, IBM Plex Sans) · signature: the day-ahead forecast chart */
-/* critique: the figures sit on white panels against paper, the charts on the paper itself; the forecast chart is the screen's one object; colour stays on the data and the selection */
-/* waive 11 (emoji as icon): the sidebar title and live-data line come from app.py, which this layer must not change */
-
-:root {
-  --color-paper: #FAFAF7;
-  --color-panel: #FFFFFF;
-  --color-ink: #18242F;
-  --color-muted: #5B6670;
-  --color-rule: #E2DFD6;
-  --color-accent: #11698E;
-  --color-sidebar-rule: #2A3D4B;
-  --color-sidebar-muted: #A9B7C1;
-  --radius-panel: 8px;
-  --pad-panel: 1rem 1.125rem;
-  --measure-page: 76rem;
-}
-
-html, body { overflow-x: clip; }
-
-/* One container width, capped and centred: at 1920 the gutters grow, not the page */
-[data-testid="stMainBlockContainer"] {
-  max-width: var(--measure-page);
-  padding-top: 3.25rem;
-  padding-bottom: 4rem;
-}
-
-/* Headings: tighter, calmer */
-[data-testid="stMain"] [data-testid="stHeading"] h1 { font-size: 2.25rem; letter-spacing: -0.015em; padding-bottom: 0.5rem; }
-[data-testid="stMain"] [data-testid="stHeading"] h2 { font-size: 1.45rem; letter-spacing: -0.01em; }
-[data-testid="stMain"] [data-testid="stHeading"] h3 { font-size: 1.2rem; letter-spacing: -0.01em; }
-
-/* Figures: tabular numerals everywhere a number is read */
-[data-testid="stMetric"],
-[data-testid="stMarkdownContainer"] strong,
-[data-testid="stTable"],
-[data-testid="stCaptionContainer"] { font-variant-numeric: tabular-nums; }
-
-/* Stat row: each figure on a white panel */
-[data-testid="stMetric"] {
-  background: var(--color-panel);
-  border: 1px solid var(--color-rule);
-  border-radius: var(--radius-panel);
-  padding: var(--pad-panel);
-  height: 100%;
-  box-sizing: border-box;
-}
-/* A row of figures shares one height, with or without a qualifier under the value */
-[data-testid="stColumn"]:has(> [data-testid="stVerticalBlock"] > [data-testid="stElementContainer"] > [data-testid="stMetric"]) > [data-testid="stVerticalBlock"],
-[data-testid="stElementContainer"]:has(> [data-testid="stMetric"]) { height: 100%; }
-[data-testid="stMetricLabel"] p { color: var(--color-muted); font-size: 0.875rem; }
-[data-testid="stMetricValue"] { letter-spacing: -0.01em; }
-
-/* Tables and the expander share the panel surface */
-[data-testid="stDataFrame"] { border-radius: var(--radius-panel); }
-[data-testid="stExpander"] details {
-  background: var(--color-panel);
-  border-color: var(--color-rule);
-  border-radius: var(--radius-panel);
-}
-
-/* Captions: muted, a step smaller */
-[data-testid="stMain"] [data-testid="stCaptionContainer"] { color: var(--color-muted); opacity: 1; }
-
-/* Tabs: the current day reads as selected, not just underlined */
-[data-testid="stTabs"] button[role="tab"] p { font-size: 0.95rem; font-weight: 500; }
-[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p { font-weight: 600; }
-
-/* Sidebar: ink panel, quieter captions, a rule between the page list and the settings */
-[data-testid="stSidebar"] { border-right: 1px solid var(--color-sidebar-rule); }
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] { color: var(--color-sidebar-muted); }
-[data-testid="stSidebar"] h3 { letter-spacing: -0.01em; font-size: 1.15rem; line-height: 1.3; }
-[data-testid="stSidebar"] [data-testid="stRadio"] + div,
-[data-testid="stSidebar"] [data-testid="stElementContainer"]:has([data-testid="stRadio"]) + [data-testid="stElementContainer"]:has([data-testid="stRadio"]) {
-  border-top: 1px solid var(--color-sidebar-rule);
-  padding-top: 1rem;
-}
-
-hr { border-color: var(--color-rule) !important; }
-
-/* Focus is visible at once on every control */
-a:focus-visible, button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
-[role="radio"]:focus-visible, summary:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
-
-/* Start-up screen: covers the blank page while Python loads, removed once the app draws */
-#boot {
-  position: fixed; inset: 0; z-index: 1000000;
-  display: grid; place-items: center;
-  background: var(--color-paper); color: var(--color-ink);
-  font-family: "IBM Plex Sans", system-ui, sans-serif;
-  transition: opacity 240ms ease-out;
-}
-#boot[hidden] { display: none; }
-#boot.is-done { opacity: 0; pointer-events: none; }
-#boot .boot-card { max-width: 30rem; padding: 2rem; }
-#boot h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 0.5rem; }
-#boot p { color: var(--color-muted); line-height: 1.5; margin: 0 0 1.25rem; }
-#boot .boot-bar { height: 3px; background: var(--color-rule); border-radius: 2px; overflow: hidden; }
-#boot .boot-bar span {
-  display: block; height: 100%; width: 40%; background: var(--color-accent);
-  animation: boot-slide 1.4s ease-in-out infinite;
-}
-@keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
-@media (prefers-reduced-motion: reduce) { #boot .boot-bar span { animation: none; width: 100%; opacity: 0.4; } }
-  </style>
 </head>
 <body>
-  <div id="boot" role="status" aria-live="polite">
-    <div class="boot-card">
-      <h1>New England day-ahead demand forecast</h1>
-      <p>Starting up. This page runs the model's Python in your browser, so the first visit takes about 10 to 20 seconds.</p>
-      <div class="boot-bar"><span></span></div>
-    </div>
-  </div>
   <div id="root"></div>
   <noscript>This app runs Python in your browser, so it needs JavaScript turned on.</noscript>
   <script type="module">
@@ -169,44 +47,19 @@ a:focus-visible, button:focus-visible, input:focus-visible, [role="tab"]:focus-v
         // front (the same as pyodide.loadPackage("tzdata")) makes America/New_York work.
         prebuiltPackageNames: ["tzdata"],
         files,
-        // Page-only theme: the Streamlit Cloud app on main keeps .streamlit/config.toml
+        // Same theme as .streamlit/config.toml on main
         streamlitConfig: {
           "theme.base": "light",
           "theme.primaryColor": "#11698E",
-          "theme.backgroundColor": "#FAFAF7",
-          "theme.secondaryBackgroundColor": "#F0EFEA",
-          "theme.textColor": "#18242F",
-          "theme.linkColor": "#11698E",
-          "theme.borderColor": "#E2DFD6",
-          "theme.dataframeBorderColor": "#E2DFD6",
-          "theme.dataframeHeaderBackgroundColor": "#F0EFEA",
-          "theme.showWidgetBorder": true,
-          "theme.font": "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap",
-          "theme.headingFont": "IBM Plex Sans:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap",
-          "theme.headingFontWeights": 600,
-          "theme.metricValueFontSize": "2rem",
-          "theme.metricValueFontWeight": 600,
-          "theme.baseRadius": "6px",
-          "theme.buttonRadius": "6px",
-          "theme.sidebar.backgroundColor": "#13212C",
-          "theme.sidebar.secondaryBackgroundColor": "#1C2E3B",
-          "theme.sidebar.textColor": "#E6ECF0",
-          "theme.sidebar.primaryColor": "#7CC4E0",
-          "theme.sidebar.borderColor": "#4A6070",
-          "theme.sidebar.linkColor": "#7CC4E0",
+          "theme.backgroundColor": "#FFFFFF",
+          "theme.secondaryBackgroundColor": "#EEF2F5",
+          "theme.textColor": "#1E2B3A",
+          "theme.font": "sans serif",
           "client.toolbarMode": "viewer",
         },
       },
       document.getElementById("root"),
     );
-    // Remove the start-up screen once Streamlit has drawn the app (or after 45 s, whatever happens)
-    const boot = document.getElementById("boot");
-    const done = () => { boot.classList.add("is-done"); setTimeout(() => { boot.hidden = true; }, 300); obs.disconnect(); };
-    const obs = new MutationObserver(() => {
-      if (document.querySelector('[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]')) done();
-    });
-    obs.observe(document.getElementById("root"), { childList: true, subtree: true });
-    setTimeout(done, 45000);
   </script>
 </body>
 </html>
