@@ -3,3 +3,4 @@ __pycache__/
 .venv/
 data/dayahead/wx_*.csv
 data/dayahead/weather_blend.csv
+.pytest_cache/

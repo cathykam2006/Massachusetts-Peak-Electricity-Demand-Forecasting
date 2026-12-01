@@ -1,0 +1,9 @@
+{
+  "issued_at": "2026-10-31T10:30:00-04:00",
+  "weather_models_used": [
+    "gfs_seamless",
+    "ecmwf_ifs025",
+    "icon_seamless",
+    "gem_seamless"
+  ]
+}

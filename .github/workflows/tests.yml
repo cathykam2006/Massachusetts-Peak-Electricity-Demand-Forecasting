@@ -1,0 +1,31 @@
+# Runs the offline test suite (no network, no EIA key) when code, tests or the
+# deployed model change. The daily forecast commits only touch data/, so they
+# don't trigger it; the monthly retrain does, so a new model gets a smoke test.
+name: Tests
+
+on:
+  push:
+    paths:
+      - "**.py"
+      - "tests/**"
+      - "models/dayahead/**"
+      - "requirements*.txt"
+      - "pytest.ini"
+      - ".github/workflows/tests.yml"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
