@@ -27,7 +27,8 @@ exits with an error and yesterday's files stay as they were.
 
 **Forecast record**: the history of past forecasts: `backtest.csv` (simulated)
 and `forecast_log.csv` (live, saved before the actuals exist). Calibration reads
-both as one history; a live day overrides a backtest day.
+both as one history; a live day overrides a backtest day. Lives in
+`forecast/record.py` (`ForecastRecord`).
 
 **Calibration**: the correction applied after the models, from recent errors on
 days complete by D-2: half the average bias removed, and the 80% range widened
@@ -35,4 +36,5 @@ or narrowed to the coverage it actually achieved.
 
 **Plan-for peak**: the level to plan capacity for, above the expected peak, sized
 so the actual peak exceeds it about as often as the chosen risk (1 day in 10, 20
-or 50). Currently computed in `app.py`.
+or 50). The rule lives in `forecast/planning.py`; the app only caches and
+charts it.
