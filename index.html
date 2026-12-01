@@ -35,6 +35,10 @@
     ];
 
     const files = { "app.py": { url: RAW + "app.py" } };
+    // The parts of the forecast package app.py imports (pandas/numpy only)
+    for (const name of ["__init__.py", "config.py", "record.py", "planning.py"]) {
+      files[`forecast/${name}`] = { url: `${RAW}forecast/${name}` };
+    }
     for (const name of DATA_FILES) {
       files[`data/dayahead/${name}`] = { url: `${RAW}data/dayahead/${name}` };
     }
