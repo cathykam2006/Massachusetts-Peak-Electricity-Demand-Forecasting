@@ -20,7 +20,7 @@ from forecast.planning import RISK_LEVELS
 from forecast.record import ForecastRecord
 
 st.set_page_config(page_title="New England Day-Ahead Demand Forecast",
-                   page_icon="⚡", layout="wide")
+                   page_icon=":material/bolt:", layout="wide")
 
 DATA = "data/dayahead"
 TZ = "America/New_York"
@@ -29,6 +29,109 @@ TARGET = "demand_mw"
 # Palette (matches .streamlit/config.toml)
 INK, OURS, BAND, ISO, PEAK = "#1E2B3A", "#11698E", "#BBD9E6", "#C2185B", "#D9900F"
 SEASON_COLORS = {"Winter": "#3B6EA8", "Spring": "#6AA67A", "Summer": "#D9900F", "Fall": "#9C6B4E"}
+
+LINE, SURFACE, MUTE = "#DDE4EA", "#F6F8FA", "#5A6B7B"
+BOLT_SVG = ("<svg viewBox='0 0 24 24' width='20' height='20' aria-hidden='true'>"
+            "<path d='M13 2 4 14h7l-1 8 9-12h-7z' fill='#D9900F' stroke='#B87708' "
+            "stroke-width='1.2' stroke-linejoin='round'/></svg>")
+
+STYLE = f"""<style>
+/* type and rhythm */
+h1 {{ font-size: clamp(1.9rem, 2.6vw, 2.5rem) !important; letter-spacing: -0.01em; padding-bottom: .25rem !important; }}
+h2, h3 {{ letter-spacing: -0.005em; text-wrap: balance; }}
+[data-testid="stMainBlockContainer"] {{ padding-top: 2.5rem; max-width: 1240px; }}
+[data-testid="stMarkdownContainer"] p {{ max-width: 78ch; }}
+.eyebrow {{ font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+           color: {OURS}; margin: 0 0 .2rem; }}
+.lede {{ color: {MUTE}; font-size: 1.02rem; margin: -.4rem 0 1rem; max-width: 78ch; }}
+
+/* metric cards */
+[data-testid="stMetric"] {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px;
+                           padding: 14px 16px 12px; height: 100%; }}
+[data-testid="stMetricLabel"] p {{ font-weight: 600; color: {MUTE}; font-size: .85rem; }}
+[data-testid="stMetricValue"] {{ font-variant-numeric: tabular-nums; font-weight: 700; color: {INK}; }}
+
+/* forecast hero */
+.hero {{ border: 1px solid {LINE}; border-left: 5px solid {OURS}; border-radius: 14px;
+        padding: 18px 22px; margin: .25rem 0 1rem; background: linear-gradient(180deg, #FFFFFF, {SURFACE}); }}
+.hero h2 {{ font-size: clamp(1.35rem, 2.1vw, 1.85rem); line-height: 1.2; margin: 0 0 .5rem; padding: 0; color: {INK}; }}
+.hero h2 b {{ color: {OURS}; font-variant-numeric: tabular-nums; }}
+.hero p {{ margin: 0; color: {INK}; max-width: 80ch; }}
+.hero .plan {{ color: #9A5F00; }}
+
+/* chart legend */
+.legend {{ display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; margin: .25rem 0 .35rem; color: {INK}; }}
+.legend span {{ display: inline-flex; align-items: center; gap: 7px; }}
+.legend svg {{ flex: none; }}
+
+/* tabs */
+[data-baseweb="tab-list"] button {{ min-height: 44px; }}
+[data-baseweb="tab-list"] button p {{ font-size: 1rem; font-weight: 600; }}
+
+/* sidebar */
+section[data-testid="stSidebar"] {{ border-right: 1px solid {LINE}; }}
+.brand {{ display: flex; gap: 10px; align-items: flex-start; margin: 0 0 .35rem; }}
+.brand svg {{ margin-top: 3px; }}
+.brand b {{ display: block; font-size: 1.08rem; line-height: 1.25; color: {INK}; }}
+.brand small {{ color: {MUTE}; font-size: .85rem; }}
+.side-label {{ font-size: .74rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+              color: {MUTE}; margin: 1.1rem 0 .3rem; }}
+/* page navigation: radio list styled as nav links (Streamlit 1.65+ radio markup) */
+.st-key-nav [role="radiogroup"] {{ gap: 2px; width: 100%; display: flex; flex-direction: column; align-items: stretch; }}
+.st-key-nav [role="radiogroup"] > div, .st-key-nav div:has(> [data-testid="stRadioOption"]) {{ width: 100%; display: block; }}
+.st-key-nav [data-testid="stRadioOption"] {{ width: 100%; margin: 0; padding: 9px 12px; border-radius: 9px;
+    min-height: 42px; display: flex; align-items: center; cursor: pointer; transition: background-color .12s; }}
+.st-key-nav [data-testid="stRadioOption"] > div > div:first-child:not([data-testid]) {{ display: none; }}
+.st-key-nav [data-testid="stRadioOption"]:hover {{ background: #E3EAF0; }}
+.st-key-nav [data-testid="stRadioOption"][data-selected="true"] {{ background: #FFFFFF;
+    box-shadow: 0 1px 2px #1E2B3A1A, inset 3px 0 0 {OURS}; }}
+.st-key-nav [data-testid="stRadioOption"][data-selected="true"] p {{ color: {OURS}; font-weight: 700; }}
+.st-key-nav [data-testid="stRadioOption"][data-focus-visible="true"] {{ outline: 2px solid {OURS}; outline-offset: 1px; }}
+.st-key-nav [data-testid="stRadioOption"] p {{ font-size: .98rem; }}
+/* risk picker: segmented control look */
+.st-key-risk [role="radiogroup"] {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; width: 100%;
+    background: #E3EAF0; border-radius: 10px; padding: 3px; }}
+.st-key-risk [role="radiogroup"] > div {{ display: flex; }}
+.st-key-risk [data-testid="stRadioOption"] {{ flex: 1; margin: 0; display: flex; justify-content: center; align-items: center;
+    padding: 7px 4px; border-radius: 8px; min-height: 40px; cursor: pointer; }}
+.st-key-risk [data-testid="stRadioOption"] > div > div:first-child:not([data-testid]) {{ display: none; }}
+.st-key-risk [data-testid="stRadioOption"][data-selected="true"] {{ background: #FFFFFF; box-shadow: 0 1px 3px #1E2B3A26; }}
+.st-key-risk [data-testid="stRadioOption"][data-selected="true"] p {{ color: {OURS}; font-weight: 700; }}
+.st-key-risk [data-testid="stRadioOption"][data-focus-visible="true"] {{ outline: 2px solid {OURS}; }}
+.st-key-risk [data-testid="stRadioOption"] p {{ font-size: .86rem; white-space: nowrap; }}
+.st-key-risk [data-testid="stWidgetLabel"] p {{ font-size: .86rem; color: {MUTE}; }}
+.live {{ display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: .86rem; white-space: nowrap; margin-top: .6rem;
+        color: #1B6B3A; background: #E6F4EA; border: 1px solid #BFE3CB; border-radius: 999px; padding: 4px 12px 4px 10px; }}
+.live i {{ width: 9px; height: 9px; border-radius: 50%; background: #1E9E4A; position: relative; }}
+.live i::after {{ content: ""; position: absolute; inset: 0; border-radius: 50%; background: #1E9E4A;
+                 animation: ping 1.8s ease-out infinite; }}
+@keyframes ping {{ from {{ transform: scale(1); opacity: .6; }} to {{ transform: scale(2.6); opacity: 0; }} }}
+@media (prefers-reduced-motion: reduce) {{ .live i::after {{ animation: none; }} }}
+[data-testid="stMarkdownContainer"] p.fresh {{ font-size: .85rem; line-height: 1.45; color: {MUTE}; margin: .35rem 0; display: flex; gap: 7px; }}
+.fresh::before {{ content: ""; flex: none; width: 6px; height: 6px; margin-top: .5em; border-radius: 50%; background: {OURS}; }}
+[data-testid="stDeployButton"] {{ display: none; }}
+</style>"""
+st.markdown(STYLE, unsafe_allow_html=True)
+
+
+def page_header(title, lede=None, eyebrow=None):
+    """Consistent page header: optional eyebrow, the title, an optional one-line summary."""
+    if eyebrow:
+        st.markdown(f"<p class='eyebrow'>{eyebrow}</p>", unsafe_allow_html=True)
+    st.title(title)
+    if lede:
+        st.markdown(f"<p class='lede'>{lede}</p>", unsafe_allow_html=True)
+
+
+def draw_chart(chart):
+    """Render an Altair chart with the app's shared chart styling."""
+    chart = (chart.configure_axis(gridColor="#E8EDF1", domainColor="#C9D3DB", tickColor="#C9D3DB",
+                                  labelColor=MUTE, titleColor=MUTE, labelFontSize=12, titleFontSize=12,
+                                  titleFontWeight="normal")
+                  .configure_view(strokeWidth=0)
+                  .configure_legend(labelFontSize=13, symbolSize=120, labelColor=INK))
+    st.altair_chart(chart, width="stretch")
+
 
 FRIENDLY = {
     "hour": "Hour of day", "dayofweek": "Day of week", "month": "Month",
@@ -176,9 +279,9 @@ def comparison_view(df, key=None, height=340):
         chart = alt.layer(chart, plan_line).properties(height=height)
         items.append((f"Plan-for peak ({plan:,.0f} MW)", PEAK, "dash"))
     legend(items)
-    st.altair_chart(chart, width="stretch")
+    draw_chart(chart)
     st.markdown("**How far our forecast missed, hour by hour**")
-    st.altair_chart(miss_chart(df), width="stretch")
+    draw_chart(miss_chart(df))
     st.caption("Zero is a perfect forecast. Blue bars: forecast too high. Amber bars: forecast too low.")
 
 
@@ -186,10 +289,13 @@ def legend(items):
     """Inline legend: layered Altair charts don't build one on their own."""
     parts = []
     for label, color, style in items:
-        mark = {"line": "━━", "dash": "╍╍", "band": "███"}[style]
-        parts.append(f"<span style='color:{color}'>{mark}</span>&nbsp;{label}")
-    st.markdown(f"<div style='font-size:0.9rem;margin-bottom:0.25rem'>"
-                f"{'&emsp;'.join(parts)}</div>", unsafe_allow_html=True)
+        if style == "band":
+            mark = f"<rect x='0' y='2' width='22' height='10' rx='2' fill='{color}'/>"
+        else:
+            dash = " stroke-dasharray='5 3'" if style == "dash" else ""
+            mark = f"<line x1='0' y1='7' x2='22' y2='7' stroke='{color}' stroke-width='3'{dash}/>"
+        parts.append(f"<span><svg width='22' height='14' aria-hidden='true'>{mark}</svg>{label}</span>")
+    st.markdown(f"<div class='legend'>{''.join(parts)}</div>", unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +378,7 @@ def page_tomorrow():
         return d.sort_values("period_utc").reset_index(drop=True)
 
     today_lf, tomorrow_lf = day_frame(today), day_frame(tomorrow)
-    st.title("Today and tomorrow")
+    page_header("Today and tomorrow", eyebrow="Day-ahead forecast · ISO New England")
     tabs = st.tabs([f"Today, {today:%a %b %-d}", f"Tomorrow, {tomorrow:%a %b %-d}"])
     with tabs[0]:
         if today_lf is None:
@@ -297,8 +403,6 @@ def page_tomorrow():
 def _render_forecast(lf, show_actual=False):
     peak = lf.loc[lf["pred"].idxmax()]
     t = peak["time"]
-    st.subheader(f"{t:%A, %B %-d}: New England demand peaks near "
-             f"{peak['pred']:,.0f} MW around {t:%-I %p}")
     issued = pd.Timestamp(lf["issued_at"].iloc[0])
     risk_label = st.session_state.get("risk", "1 day in 20")
     risk = RISK_LEVELS[risk_label]
@@ -307,25 +411,14 @@ def _render_forecast(lf, show_actual=False):
     track = (f" Sized so the actual peak goes above it about {risk_label} (backtest: "
              f"{pb['rate'] * 100:.0f}% of days)." if pb else "")
     st.markdown(
-        f"Plan for up to **{plan:,.0f} MW**, a {plan - peak['pred']:,.0f} MW buffer above the "
-        f"expected peak.{track} Issued {issued:%B %-d at %-I:%M %p} ET, before any of these "
-        f"hours happened.")
+        f"<div class='hero'><p class='eyebrow'>{t:%A, %B %-d}</p>"
+        f"<h2>New England demand peaks near <b>{peak['pred']:,.0f}&nbsp;MW</b> around "
+        f"<b>{t:%-I&nbsp;%p}</b></h2>"
+        f"<p>Plan for up to <b class='plan'>{plan:,.0f} MW</b>, a {plan - peak['pred']:,.0f} MW buffer "
+        f"above the expected peak.{track} Issued {issued:%B %-d at %-I:%M %p} ET, before any of "
+        f"these hours happened.</p></div>", unsafe_allow_html=True)
 
     show_iso = iso_complete(lf)
-    items = FULL_LEGEND[1:3] + ([FULL_LEGEND[3]] if show_iso else []) + [("Plan-for level", PEAK, "dash")]
-    legend(items)
-    peak_pt = alt.Chart(pd.DataFrame([peak])).encode(x="time:T", y="pred:Q")
-    plan_df = pd.DataFrame({"plan": [plan], "label": [f"Plan for {plan:,.0f} MW"]})
-    plan_rule = alt.Chart(plan_df).mark_rule(color=PEAK, strokeDash=[6, 4], strokeWidth=1.5).encode(
-        y=alt.Y("plan:Q", scale=alt.Scale(zero=False)))
-    plan_text = alt.Chart(plan_df).mark_text(align="left", dx=4, dy=-8, color=PEAK, fontSize=12).encode(
-        y="plan:Q", x=alt.value(0), text="label:N")
-    chart = (forecast_chart(lf, show_actual=show_actual, show_iso=show_iso) + plan_rule + plan_text
-             + peak_pt.mark_point(color=PEAK, size=120, filled=True)
-             + peak_pt.mark_text(dy=20, color=OURS, fontWeight="bold", fontSize=13).encode(
-                 text=alt.value(f"Expected peak {peak['pred']:,.0f} MW")))
-    st.altair_chart(chart, width="stretch")
-
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Expected peak", f"{peak['pred']:,.0f} MW")
     c2.metric("Plan-for peak", f"{plan:,.0f} MW",
@@ -338,6 +431,25 @@ def _render_forecast(lf, show_actual=False):
     else:
         c4.metric("ISO-NE's peak forecast", "Pending", delta="Full day not posted yet",
                   delta_color="off", delta_arrow="off")
+
+    items = FULL_LEGEND[1:3] + ([FULL_LEGEND[3]] if show_iso else []) + [("Plan-for level", PEAK, "dash")]
+    legend(items)
+    peak_pt = alt.Chart(pd.DataFrame([peak])).encode(x="time:T", y="pred:Q")
+    plan_df = pd.DataFrame({"plan": [plan], "label": [f"Plan for {plan:,.0f} MW"]})
+    plan_rule = alt.Chart(plan_df).mark_rule(color=PEAK, strokeDash=[6, 4], strokeWidth=1.5).encode(
+        y=alt.Y("plan:Q", scale=alt.Scale(zero=False)))
+    plan_text = alt.Chart(plan_df).mark_text(align="left", dx=4, dy=-8, color=PEAK, fontSize=12).encode(
+        y="plan:Q", x=alt.value(0), text="label:N")
+    hr = t.hour
+    align, dx = ("right", -10) if hr >= 15 else ("left", 10) if hr <= 8 else ("center", 0)
+    label = alt.value(f"Expected peak {peak['pred']:,.0f} MW")
+    chart = (forecast_chart(lf, show_actual=show_actual, show_iso=show_iso) + plan_rule + plan_text
+             + peak_pt.mark_point(color=PEAK, size=130, filled=True, stroke="white", strokeWidth=2)
+             + peak_pt.mark_text(align=align, dx=dx, dy=-16, fontWeight="bold", fontSize=13,
+                                 stroke="white", strokeWidth=5, strokeJoin="round").encode(text=label)
+             + peak_pt.mark_text(align=align, dx=dx, dy=-16, color=OURS, fontWeight="bold",
+                                 fontSize=13).encode(text=label))
+    draw_chart(chart)
 
     with st.expander("How this forecast is made"):
         st.markdown(
@@ -353,9 +465,9 @@ def _render_forecast(lf, show_actual=False):
 
 
 def page_track_record():
-    st.title("Live track record")
-    st.markdown("Every forecast is saved before the day it predicts. Once actual demand comes in, "
-                "it's scored here alongside ISO-NE's own day-ahead forecast.")
+    page_header("Live track record", eyebrow="Scored every day",
+                lede="Every forecast is saved before the day it predicts. Once actual demand comes in, "
+                     "it's scored here alongside ISO-NE's own day-ahead forecast.")
     log = load("forecast_log.csv")
     if log is not None and not log.empty:
         # Forecasts made before versioning: the model trained through Oct 6 used a
@@ -429,14 +541,14 @@ def page_track_record():
     long = daily.rename_axis("day").reset_index().melt("day", var_name="Forecast",
                                                        value_name="Error").dropna()
     st.subheader("Daily error")
-    st.altair_chart(alt.Chart(long).mark_line(point=True).encode(
+    draw_chart(alt.Chart(long).mark_line(point=True).encode(
         x=alt.X("day:T", title=None, axis=alt.Axis(format="%b %-d", tickCount="day", labelAngle=0)),
         y=alt.Y("Error:Q", title="Average error (%)"),
         color=alt.Color("Forecast:N", scale=alt.Scale(domain=["Ours", "ISO-NE"], range=[OURS, ISO]),
                         legend=alt.Legend(orient="top", title=None)),
         tooltip=[alt.Tooltip("day:T", format="%b %-d"), "Forecast:N",
                  alt.Tooltip("Error:Q", format=".2f")],
-    ).properties(height=260), width="stretch")
+    ).properties(height=260))
 
     st.subheader("Forecast vs. what happened")
     days = sorted(scored["target_date"].dt.date.unique(), reverse=True)
@@ -445,7 +557,7 @@ def page_track_record():
 
 
 def page_accuracy():
-    st.title("How accurate is it?")
+    page_header("How accurate is it?", eyebrow="One-year backtest")
     metrics, bt = load("metrics.csv"), load("backtest.csv")
     summary = load("backtest_summary.json") or {}
     if metrics is None or bt is None:
@@ -535,7 +647,7 @@ def page_accuracy():
                 tooltip=[alt.Tooltip("day:T", format="%b %-d, %Y", title="Day above plan"),
                          alt.Tooltip("actual:Q", format=",.0f", title="Actual peak"),
                          alt.Tooltip("plan:Q", format=",.0f", title="Plan-for")])
-            st.altair_chart((lines + misses).properties(height=300), width="stretch")
+            draw_chart((lines + misses).properties(height=300))
             st.caption(f"Showing the {risk_label.lower()} setting (change it in the sidebar). Red dots "
                        f"mark days when the actual peak went above the plan-for level. The right risk "
                        f"level depends on the cost of a shortfall compared with idle capacity: if running "
@@ -557,13 +669,13 @@ def page_accuracy():
     by_hour = pd.DataFrame({k: mape_by(bt, "hour", c) for k, c in cols.items()})
     long = by_hour.rename_axis("hour").reset_index().melt("hour", var_name="Forecast",
                                                           value_name="Error").dropna()
-    st.altair_chart(alt.Chart(long).mark_line(point=True).encode(
+    draw_chart(alt.Chart(long).mark_line(point=True).encode(
         x=alt.X("hour:O", title="Hour of day", axis=alt.Axis(labelAngle=0)),
         y=alt.Y("Error:Q", title="Average error (%)"),
         color=alt.Color("Forecast:N", scale=alt.Scale(domain=["Ours", "ISO-NE"], range=[OURS, ISO]),
                         legend=alt.Legend(orient="top", title=None)),
         tooltip=["hour:O", "Forecast:N", alt.Tooltip("Error:Q", format=".2f")],
-    ).properties(height=260), width="stretch")
+    ).properties(height=260))
     st.caption("Rooftop solar isn't metered by ISO-NE, so sunny middays show up as lower demand "
                "and are harder to predict. The solar forecast inputs target this.")
 
@@ -576,7 +688,7 @@ def page_accuracy():
 
 
 def page_drivers():
-    st.title("What drives demand?")
+    page_header("What drives demand?", eyebrow="Model explainability")
     sv, sf = load("shap_values.npy"), load("shap_features.csv")
     if sv is None or sf is None:
         st.info("Explainability files not found. Run `python train_dayahead.py` with `shap` installed.")
@@ -593,11 +705,11 @@ def page_drivers():
             f"linear trees." if agree else "")
     st.markdown("How much each input moves the forecast on a typical hour over the past year "
                 "(average absolute SHAP value)." + note)
-    st.altair_chart(alt.Chart(imp).mark_bar(color=OURS).encode(
+    draw_chart(alt.Chart(imp).mark_bar(color=OURS).encode(
         x=alt.X("Impact:Q", title="Average effect on the forecast (MW)"),
         y=alt.Y("Input:N", sort="-x", title=None, axis=alt.Axis(labelLimit=300)),
         tooltip=["Input", alt.Tooltip("Impact:Q", format=",.0f")],
-    ).properties(height=360), width="stretch")
+    ).properties(height=360))
 
     sf["Season"] = season_of(sf["time"].dt.month)
     season_scale = alt.Scale(domain=list(SEASON_COLORS), range=list(SEASON_COLORS.values()))
@@ -606,11 +718,11 @@ def page_drivers():
         st.markdown("Demand rises on both sides of a mild 15–18 °C: heating on cold days, air "
                     "conditioning on hot ones. The hot side climbs much faster.")
         sample = sf.sample(min(len(sf), 4000), random_state=0)
-        st.altair_chart(alt.Chart(sample).mark_circle(size=12, opacity=0.45).encode(
+        draw_chart(alt.Chart(sample).mark_circle(size=12, opacity=0.45).encode(
             x=alt.X("temp_c:Q", title="Forecast temperature (°C, population-weighted)"),
             y=alt.Y(f"{TARGET}:Q", title="Demand (MW)", scale=alt.Scale(zero=False)),
             color=alt.Color("Season:N", scale=season_scale, legend=alt.Legend(orient="top", title=None)),
-        ).properties(height=340), width="stretch")
+        ).properties(height=340))
 
     st.subheader("When the extreme peaks happen")
     top = sf[sf[TARGET] >= sf[TARGET].quantile(0.95)].copy()
@@ -621,11 +733,11 @@ def page_drivers():
         mix = ", ".join(f"{s.lower()} {share[s]}%" for s in share.index)
         st.markdown(f"The top 5% of demand hours split {mix}. They cluster in the late afternoon "
                     f"and early evening, and {weekday:.0f}% fall on weekdays.")
-        st.altair_chart(alt.Chart(top).mark_bar().encode(
+        draw_chart(alt.Chart(top).mark_bar().encode(
             x=alt.X("Hour:O", title="Hour of day", axis=alt.Axis(labelAngle=0)),
             y=alt.Y("count():Q", title="Extreme-demand hours"),
             color=alt.Color("Season:N", scale=season_scale, legend=alt.Legend(orient="top", title=None)),
-        ).properties(height=260), width="stretch")
+        ).properties(height=260))
 
 
 # Supply mix: colors validated for adjacent-pair separation in stack order
@@ -634,7 +746,7 @@ SUPPLY_COLORS = ["#eb6834", "#2a78d6", "#eda100", "#6250d6", "#1baf7a", "#e87ba4
 
 
 def page_supply():
-    st.title("Where the power comes from")
+    page_header("Where the power comes from", eyebrow="Generation mix")
     sup = load("supply.csv")
     if sup is None or sup.empty:
         st.info("Supply data not found yet. Run `python update_supply.py` (or wait for the next "
@@ -686,7 +798,7 @@ def page_supply():
     demand = alt.Chart(sel).mark_line(color=INK, strokeWidth=1.6, strokeDash=[4, 2]).encode(
         x="time:T", y="demand_mw:Q",
         tooltip=[hour_tip, alt.Tooltip("demand_mw:Q", format=",.0f", title="Demand (MW)")])
-    st.altair_chart(alt.layer(area, demand).properties(height=380), width="stretch")
+    draw_chart(alt.layer(area, demand).properties(height=380))
     st.caption("Stacked areas: hourly supply by source. Dashed line: reported demand. Supply and demand "
                "differ slightly because of storage charging and reporting differences. Net imports come "
                "from New York, Québec, and New Brunswick.")
@@ -706,7 +818,7 @@ def page_supply():
 
 
 def page_method():
-    st.title("How it works")
+    page_header("How it works", eyebrow="Method")
     st.markdown("""
 **The question.** How much electricity will New England use tomorrow, hour by hour, and when
 will demand peak? Grid operators answer this every morning, and peaks drive capacity costs
@@ -780,18 +892,20 @@ def data_freshness():
     return parts
 
 
-st.sidebar.markdown("### ⚡ New England demand forecast")
-st.sidebar.markdown("Built by **Cathy Kam**")
-choice = st.sidebar.radio("Page", list(PAGES), label_visibility="collapsed")
+st.sidebar.markdown(f"<div class='brand'>{BOLT_SVG}<div><b>New England demand forecast</b>"
+                    f"<small>Built by Cathy Kam</small></div></div>", unsafe_allow_html=True)
+st.sidebar.markdown("<p class='side-label'>Pages</p>", unsafe_allow_html=True)
+choice = st.sidebar.radio("Page", list(PAGES), label_visibility="collapsed", key="nav")
 st.sidebar.radio("Planning risk: how often the actual peak may go above the plan",
                  list(RISK_LEVELS), index=1, key="risk")
-st.sidebar.markdown("**🟢 Live data, updated automatically every morning**")
+st.sidebar.markdown("<span class='live'><i></i>Live data, updated every morning</span>",
+                    unsafe_allow_html=True)
 st.sidebar.caption(
     "Each day from late morning ET (GitHub often starts it later), an automated job pulls the latest grid data from the "
     "U.S. Energy Information Administration and weather forecasts from Open-Meteo, issues "
     "a new forecast, and refreshes this app. No manual updates.")
 for line in data_freshness():
-    st.sidebar.caption(line)
+    st.sidebar.markdown(f"<p class='fresh'>{line}</p>", unsafe_allow_html=True)
 PAGES[choice]()
 st.divider()
 st.caption("Built by Cathy Kam. Live data from the U.S. EIA (EIA-930) and Open-Meteo.com, "
