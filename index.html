@@ -5,12 +5,66 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
   <title>New England Day-Ahead Demand Forecast | Cathy Kam</title>
   <meta name="description" content="Day-ahead hourly electricity demand forecast for New England (ISO-NE), updated every morning. Built by Cathy Kam." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13 2 4 14h7l-1 8 9-12h-7z' fill='%23D9900F' stroke='%23B87708' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#11698E" />
+  <style>
+    /* Loading screen shown while Python starts in the browser (10-30 s on first visit) */
+    #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; padding: 24px;
+            background: #FFFFFF; color: #1E2B3A; font: 16px/1.5 "Source Sans 3", "Source Sans Pro", system-ui, sans-serif;
+            transition: opacity .35s ease; }
+    #boot.done { opacity: 0; pointer-events: none; }
+    #boot .card { width: min(560px, 100%); }
+    #boot .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: #11698E;
+                   letter-spacing: .08em; text-transform: uppercase; font-size: 13px; }
+    #boot h1 { font-size: clamp(26px, 5vw, 36px); line-height: 1.15; margin: 10px 0 8px; }
+    #boot p { margin: 0 0 20px; color: #5A6B7B; }
+    #boot .bar { height: 6px; border-radius: 3px; background: #EEF2F5; overflow: hidden; }
+    #boot .bar i { display: block; height: 100%; width: 40%; border-radius: 3px; background: #11698E;
+                   animation: slide 1.4s ease-in-out infinite; }
+    #boot .step { margin-top: 12px; font-size: 14px; color: #5A6B7B; min-height: 1.5em; }
+    #boot .sk { margin-top: 28px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    #boot .sk div { height: 64px; border-radius: 12px; background: linear-gradient(90deg, #F2F5F7 25%, #E8EDF1 50%, #F2F5F7 75%);
+                    background-size: 200% 100%; animation: shimmer 1.6s linear infinite; }
+    #boot .sk .chart { grid-column: 1 / -1; height: 160px; }
+    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+    @keyframes shimmer { to { background-position: -200% 0; } }
+    @media (prefers-reduced-motion: reduce) { #boot .bar i, #boot .sk div { animation: none; } #boot .bar i { width: 60%; } }
+  </style>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.css" />
 </head>
 <body>
+  <div id="boot" role="status" aria-live="polite">
+    <div class="card">
+      <div class="brand"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="#D9900F" stroke="#B87708" stroke-width="1.2" stroke-linejoin="round"/></svg>New England demand forecast</div>
+      <h1>Loading today's forecast</h1>
+      <p>This app runs Python right in your browser, so the first visit takes a little while. Later visits are faster.</p>
+      <div class="bar" aria-hidden="true"><i></i></div>
+      <div class="step" id="boot-step">Starting Python…</div>
+      <div class="sk" aria-hidden="true"><div></div><div></div><div></div><div></div><div class="chart"></div></div>
+    </div>
+  </div>
   <div id="root"></div>
   <noscript>This app runs Python in your browser, so it needs JavaScript turned on.</noscript>
+  <script>
+  (() => {
+    // Loading screen: step messages, then fade out once the app has drawn its page.
+      const boot = document.getElementById("boot"), stepEl = document.getElementById("boot-step");
+      const steps = [[0, "Starting Python…"], [5000, "Installing pandas and NumPy…"],
+                     [12000, "Loading the latest forecast data…"], [20000, "Drawing the charts…"],
+                     [35000, "Still working. Slow connections can take up to a minute."]];
+      const timers = steps.map(([ms, text]) => setTimeout(() => { stepEl.textContent = text; }, ms));
+      const finish = () => { timers.forEach(clearTimeout); boot.classList.add("done"); setTimeout(() => boot.remove(), 400); };
+      const ready = () => document.querySelector("#root h1, #root [data-testid='stException'], #root [data-testid='stAlert']");
+      const watch = new MutationObserver(() => { if (ready()) { watch.disconnect(); finish(); } });
+      watch.observe(document.getElementById("root"), { childList: true, subtree: true });
+      setTimeout(() => { watch.disconnect(); finish(); }, 90000);   // never block the page for good
+      // If the app engine can't be downloaded, say so instead of loading forever
+      window.addEventListener("error", (e) => {
+        if (e.target && e.target.tagName === "SCRIPT") stepEl.textContent = "Couldn't load the app. Check your connection and refresh the page.";
+      }, true);
+
+  })();
+  </script>
   <script type="module">
     import { mount } from "https://cdn.jsdelivr.net/npm/@stlite/browser@1.12.3/build/stlite.js";
 
