@@ -14,6 +14,7 @@ import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from forecast import planning
 from forecast.planning import RISK_LEVELS
@@ -110,8 +111,60 @@ section[data-testid="stSidebar"] {{ border-right: 1px solid {LINE}; }}
 [data-testid="stMarkdownContainer"] p.fresh {{ font-size: .85rem; line-height: 1.45; color: {MUTE}; margin: .35rem 0; display: flex; gap: 7px; }}
 .fresh::before {{ content: ""; flex: none; width: 6px; height: 6px; margin-top: .5em; border-radius: 50%; background: {OURS}; }}
 [data-testid="stDeployButton"] {{ display: none; }}
+section[data-testid="stSidebar"] [data-testid="stElementContainer"]:has(> iframe[height="0"]),
+section[data-testid="stSidebar"] [data-testid="stElementContainer"]:has(iframe[height="0"]) {{ display: none; }}
+.st-key-sfx {{ margin-top: .6rem; }}
 </style>"""
 st.markdown(STYLE, unsafe_allow_html=True)
+
+
+def click_sounds(enabled):
+    """Short UI sounds on clicks. Runs in the main page (the component iframe is same-origin),
+    installs its listener once, and only updates the on/off flag on later reruns."""
+    components.html(f"""<script>
+(() => {{
+  const P = window.parent;
+  P.__sfxOn = {str(bool(enabled)).lower()};
+  if (P.__sfxInstalled) return;
+  P.__sfxInstalled = true;
+  let ac = null, last = 0;
+  const ctx = () => {{ ac = ac || new (P.AudioContext || P.webkitAudioContext)();
+                       if (ac.state === "suspended") ac.resume(); return ac; }};
+  const blip = (c, t, f1, f2, dur, vol, type) => {{
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.02);
+  }};
+  const noise = (c, t, freq, dur, vol) => {{
+    const b = c.createBuffer(1, Math.max(1, c.sampleRate * dur | 0), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 5);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = b; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 1.5; g.gain.value = vol;
+    s.connect(f).connect(g).connect(c.destination); s.start(t);
+  }};
+  const play = (kind) => {{
+    const c = ctx(), t = c.currentTime + 0.005;
+    if (kind === "nav") {{ blip(c, t, 520, 560, 0.09, 0.10, "sine"); blip(c, t + 0.07, 780, 820, 0.12, 0.09, "sine"); }}
+    else if (kind === "switch") {{ noise(c, t, 2800, 0.025, 0.35); blip(c, t, 210, 120, 0.06, 0.16, "triangle"); }}
+    else {{ blip(c, t, 1600, 1100, 0.035, 0.07, "sine"); }}
+  }};
+  P.document.addEventListener("click", (e) => {{
+    if (!P.__sfxOn) return;
+    const el = e.target.closest("button, a, summary, input, label, [role=button], [role=tab], [role=option], " +
+                                "[data-testid=stRadioOption], [role=combobox], [data-testid=stSelectbox], " +
+                                "[data-baseweb=select], [data-testid=stDateInput], [data-testid=stExpander] summary");
+    if (!el) return;
+    const now = performance.now(); if (now - last < 70) return; last = now;
+    try {{
+      if (el.closest(".st-key-nav")) play("nav");
+      else if (el.closest("[data-testid=stRadioOption], [role=tab], [data-testid=stCheckbox], .st-key-sfx")) play("switch");
+      else play("tick");
+    }} catch (err) {{}}
+  }}, true);
+}})();
+</script>""", height=0)
 
 
 def page_header(title, lede=None, eyebrow=None):
@@ -898,6 +951,7 @@ st.sidebar.markdown("<p class='side-label'>Pages</p>", unsafe_allow_html=True)
 choice = st.sidebar.radio("Page", list(PAGES), label_visibility="collapsed", key="nav")
 st.sidebar.radio("Planning risk: how often the actual peak may go above the plan",
                  list(RISK_LEVELS), index=1, key="risk")
+sfx = st.sidebar.toggle("Sound effects", value=True, key="sfx")
 st.sidebar.markdown("<span class='live'><i></i>Live data, updated every morning</span>",
                     unsafe_allow_html=True)
 st.sidebar.caption(
@@ -906,6 +960,8 @@ st.sidebar.caption(
     "a new forecast, and refreshes this app. No manual updates.")
 for line in data_freshness():
     st.sidebar.markdown(f"<p class='fresh'>{line}</p>", unsafe_allow_html=True)
+with st.sidebar:
+    click_sounds(sfx)
 PAGES[choice]()
 st.divider()
 st.caption("Built by Cathy Kam. Live data from the U.S. EIA (EIA-930) and Open-Meteo.com, "
