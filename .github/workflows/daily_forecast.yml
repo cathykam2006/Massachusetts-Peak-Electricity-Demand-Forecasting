@@ -5,11 +5,13 @@ name: Daily day-ahead forecast
 on:
   # GitHub starts scheduled jobs hours late or drops them altogether (Nov 3 and
   # Nov 4 never started). So there is a slot every hour from late morning to
-  # evening ET: the first one GitHub actually runs issues the forecast, and the
-  # rest see it is already published and stop within seconds. The evening slots
-  # (0-3 UTC) give a second chance when the EIA API is down during the day
-  # (Nov 26 failed with repeated HTTP 504s and no later slot ran). They stop at
-  # 3:41 UTC so the "tomorrow" date is still the same day in New York.
+  # evening ET: the first one GitHub actually runs after 10 AM ET issues the
+  # forecast, and the rest see it is already published and stop within seconds.
+  # The evening slots (0-3 UTC) give a second chance when the EIA API is down
+  # during the day (Nov 26 failed with repeated HTTP 504s and no later slot ran).
+  # Since late November those often start after midnight, before that morning's
+  # weather and demand data exist. What they issue is provisional: the first run
+  # after 10 AM replaces it (forecast/schedule.py).
   schedule:
     - cron: "41 15-23 * * *"   # 10:41 AM - 6:41 PM EST / 11:41 AM - 7:41 PM EDT
     - cron: "41 0-3 * * *"     # 7:41 - 10:41 PM EST / 8:41 - 11:41 PM EDT
@@ -32,9 +34,9 @@ jobs:
       - name: Already issued today?
         id: check
         run: |
-          tomorrow=$(TZ=America/New_York date -d tomorrow +%F)
-          if [ "${{ github.event_name }}" = "schedule" ] && grep -q ",$tomorrow," data/dayahead/latest_forecast.csv; then
-            echo "Forecast for $tomorrow is already published; nothing to do."
+          decision=$(python3 -m forecast.schedule)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$decision" = "skip" ]; then
+            echo "Tomorrow's forecast is already published; nothing to do."
             echo "done=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.check.outputs.done != 'true'
@@ -46,16 +48,17 @@ jobs:
         run: pip install -r requirements.txt
       - if: steps.check.outputs.done != 'true'
         name: Issue forecast
+        id: issue
         env:
           EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
         run: python forecast_tomorrow.py
-      - if: steps.check.outputs.done != 'true'
+      - if: steps.check.outputs.done != 'true' && steps.issue.outputs.deferred != 'true'
         name: Update supply mix
         continue-on-error: true      # never block the forecast commit
         env:
           EIA_API_KEY: ${{ secrets.EIA_API_KEY }}
         run: python update_supply.py
-      - if: steps.check.outputs.done != 'true'
+      - if: steps.check.outputs.done != 'true' && steps.issue.outputs.deferred != 'true'
         name: Commit forecast
         run: |
           git config user.name "forecast-bot"

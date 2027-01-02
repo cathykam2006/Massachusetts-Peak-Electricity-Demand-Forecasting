@@ -27,6 +27,11 @@ OM_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 OM_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 
 
+class SourceUnavailable(RuntimeError):
+    """A data source kept failing (timeouts, server errors) after every retry. Not
+    raised for rejected requests such as a bad API key, which waiting won't fix."""
+
+
 def _get(url, params, retries=5):
     """
     GET with backoff. Retries on rate limits, server errors, and responses that
@@ -56,7 +61,7 @@ def _get(url, params, retries=5):
             wait = 2 ** attempt * 10
             print(f"  retrying in {wait}s - {last_problem[:120]}")
             time.sleep(wait)
-    raise RuntimeError(f"{url} failed after {retries} tries.\nLast response: {last_problem}")
+    raise SourceUnavailable(f"{url} failed after {retries} tries.\nLast response: {last_problem}")
 
 
 # ---------------------------------------------------------------------------
