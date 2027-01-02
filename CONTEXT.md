@@ -13,6 +13,10 @@ already in hand to a forecast ready to publish. Lives in `forecast/issue.py`
 (`issue_forecast`). It reads no files, calls no APIs and never reads the clock;
 `forecast_tomorrow.py` fetches the inputs and writes the result.
 
+**Provisional forecast**: one issued before the origin on D-1, because GitHub
+started a job overnight. It is published, then replaced by the first run after
+10 AM. The rule lives in `forecast/schedule.py`.
+
 **Inputs**: what a forecast issue needs, fetched by one of two adapters in
 `forecast/inputs.py`: *live* (EIA and Open-Meteo) or *recorded* (saved
 snapshots in `tests/fixtures/`).

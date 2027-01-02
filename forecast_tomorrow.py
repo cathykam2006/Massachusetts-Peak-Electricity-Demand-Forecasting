@@ -1,7 +1,8 @@
 """
 forecast_tomorrow.py — issue tomorrow's 24-hour forecast, like an operator would.
 
-Run each morning (a GitHub Action does this automatically at 15:30 UTC: 10:30 AM EST / 11:30 AM EDT):
+Run each day after 10 AM ET (a GitHub Action does this automatically; a run before
+10 AM issues a provisional forecast that a later run replaces, see forecast/schedule.py):
     export EIA_API_KEY="your_key_here"
     python forecast_tomorrow.py
 
@@ -23,9 +24,11 @@ import joblib
 import pandas as pd
 
 from forecast import config as C
+from forecast.data import SourceUnavailable
 from forecast.inputs import fetch_live_inputs, target_date_for
 from forecast.issue import Refusal, issue_forecast
 from forecast.record import ForecastRecord
+from forecast.schedule import outage_is_harmless
 
 LOG_PATH = f"{C.DATA_DIR}/forecast_log.csv"
 LATEST_PATH = f"{C.DATA_DIR}/latest_forecast.csv"
@@ -39,7 +42,18 @@ def main():
 
     issued_at = pd.Timestamp.now(tz=C.TZ)
     print(f"Fetching inputs for {target_date_for(issued_at).date()}...")
-    inputs = fetch_live_inputs(issued_at, model, api_key)
+    try:
+        inputs = fetch_live_inputs(issued_at, model, api_key)
+    except SourceUnavailable as e:
+        if not outage_is_harmless(issued_at, LATEST_PATH):
+            raise
+        # Shown as a warning on the run page instead of failing the job
+        print("::warning::A data source is down, so no new forecast was issued this time. "
+              f"A later run will try again. {' '.join(str(e).split())[:200]}")
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                f.write("deferred=true\n")
+        return
 
     result = issue_forecast(issued_at, inputs, model, ForecastRecord.load(C.DATA_DIR))
     print("\n".join(result.notes))
